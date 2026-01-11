@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>给苏钰琇的心 ❤️</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: #000;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .text {
+      position: absolute;
+      bottom: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #Fc798F;
+      font-size: 28px;
+      text-align: center;
+      text-shadow: 0 0 15px rgba(252, 121, 143, 0.9);
+      animation: fadeIn 2s ease-in;
+      font-family: 'Microsoft YaHei', Arial, sans-serif;
+      font-weight: 500;
+      letter-spacing: 2px;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas"></canvas>
+  <div class="text">给苏钰琇的心 ❤️</div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const CANVAS_WIDTH = 640;
+    const CANVAS_HEIGHT = 640;
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+
+    const CANVAS_CENTER_X = CANVAS_WIDTH / 2;
+    const CANVAS_CENTER_Y = CANVAS_HEIGHT / 2;
+    const IMAGE_ENLARGE = 11;
+    const HEART_COLOR = "#Fc798F";
+
+    // 爱心函数
+    function heartFunction(t, shrinkRatio = IMAGE_ENLARGE) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+
+      return {
+        x: Math.floor(x * shrinkRatio + CANVAS_CENTER_X),
+        y: Math.floor(y * shrinkRatio + CANVAS_CENTER_Y)
+      };
+    }
+
+    // 内部散射
+    function scatterInside(x, y, beta = 0.15) {
+      const ratioX = -beta * Math.log(Math.random());
+      const ratioY = -beta * Math.log(Math.random());
+
+      const dx = ratioX * (x - CANVAS_CENTER_X);
+      const dy = ratioY * (y - CANVAS_CENTER_Y);
+
+      return { x: x - dx, y: y - dy };
+    }
+
+    // 收缩效果
+    function shrink(x, y, ratio) {
+      const force = -1 / (Math.pow((x - CANVAS_CENTER_X), 2) + Math.pow((y - CANVAS_CENTER_Y), 2)) ** 0.520;
+      const dx = ratio * force * (x - CANVAS_CENTER_X);
+      const dy = ratio * force * (y - CANVAS_CENTER_Y);
+      return { x: x - dx, y: y - dy };
+    }
+
+    // 曲线函数
+    function curve(p) {
+      return 2 * (2 * Math.sin(3 * p)) / (2 * Math.PI);
+    }
+
+    // 爱心类
+    class Heart {
+      constructor(generateFrame = 20) {
+        this.points = new Set();
+        this.edgeDiffusionPoints = new Set();
+        this.centerDiffusionPoints = new Set();
+        this.allPoints = {};
+        this.randomHalo = 1000;
+        this.generateFrame = generateFrame;
+
+        this.build(2000);
+
+        for (let frame = 0; frame < generateFrame; frame++) {
+          this.calc(frame);
+        }
+      }
+
+      build(number) {
+        for (let i = 0; i < number; i++) {
+          const t = Math.random() * 2 * Math.PI;
+          const point = heartFunction(t);
+          this.points.add(`${point.x},${point.y}`);
+        }
+
+        // 为每个点添加边缘扩散点
+        const pointsArray = Array.from(this.points);
+        for (let point of pointsArray) {
+          const [x, y] = point.split(',').map(Number);
+          for (let i = 0; i < 3; i++) {
+            const scattered = scatterInside(x, y, 0.05);
+            this.edgeDiffusionPoints.add(`${Math.floor(scattered.x)},${Math.floor(scattered.y)}`);
+          }
+        }
+
+        // 随机点列表
+        const pointList = Array.from(this.points);
+
+        // 添加中心扩散点
+        for (let i = 0; i < 10000; i++) {
+          const randomPoint = pointList[Math.floor(Math.random() * pointList.length)];
+          const [x, y] = randomPoint.split(',').map(Number);
+          const scattered = scatterInside(x, y, 0.17);
+          this.centerDiffusionPoints.add(`${Math.floor(scattered.x)},${Math.floor(scattered.y)}`);
+        }
+      }
+
+      calcPosition(x, y, ratio) {
+        const force = 1 / (Math.pow((x - CANVAS_CENTER_X), 2) + Math.pow((y - CANVAS_CENTER_Y), 2)) ** 0.520;
+        const dx = ratio * force * (x - CANVAS_CENTER_X) + Math.random() * 2 - 1;
+        const dy = ratio * force * (y - CANVAS_CENTER_Y) + Math.random() * 2 - 1;
+        return { x: x - dx, y: y - dy };
+      }
+
+      calc(generateFrame) {
+        const ratio = 25 * curve(generateFrame / 10 * Math.PI);
+        const haloRadius = Math.floor(4 + 6 * (1 + curve(generateFrame / 10 * Math.PI)));
+        const haloNumber = Math.floor(3000 + 4000 * Math.abs(curve(generateFrame / 10 * Math.PI) ** 2));
+
+        const allPoints = [];
+        const heartHaloPoint = new Set();
+
+        // 生成光晕点
+        for (let i = 0; i < haloNumber; i++) {
+          const t = Math.random() * 2 * Math.PI;
+          const point = heartFunction(t, 11.6);
+          const [x, y] = [point.x, point.y];
+          const shrunken = shrink(x, y, haloRadius);
+
+          const key = `${Math.floor(shrunken.x)},${Math.floor(shrunken.y)}`;
+          if (!heartHaloPoint.has(key)) {
+            heartHaloPoint.add(key);
+            const newX = Math.floor(shrunken.x) + Math.random() * 28 - 14;
+            const newY = Math.floor(shrunken.y) + Math.random() * 28 - 14;
+            const size = Math.random() < 0.5 ? 1 : 2;
+            allPoints.push({ x: newX, y: newY, size });
+          }
+        }
+
+        // 添加主要点
+        for (let point of this.points) {
+          const [x, y] = point.split(',').map(Number);
+          const newPos = this.calcPosition(x, y, ratio);
+          const size = Math.floor(Math.random() * 2) + 1;
+          allPoints.push({ x: newPos.x, y: newPos.y, size });
+        }
+
+        // 添加边缘扩散点
+        for (let point of this.edgeDiffusionPoints) {
+          const [x, y] = point.split(',').map(Number);
+          const newPos = this.calcPosition(x, y, ratio);
+          const size = Math.floor(Math.random() * 2) + 1;
+          allPoints.push({ x: newPos.x, y: newPos.y, size });
+        }
+
+        // 添加中心扩散点
+        for (let point of this.centerDiffusionPoints) {
+          const [x, y] = point.split(',').map(Number);
+          const newPos = this.calcPosition(x, y, ratio);
+          const size = Math.floor(Math.random() * 2) + 1;
+          allPoints.push({ x: newPos.x, y: newPos.y, size });
+        }
+
+        this.allPoints[generateFrame] = allPoints;
+      }
+
+      render(frame) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        const points = this.allPoints[frame % this.generateFrame];
+        if (points) {
+          for (let point of points) {
+            ctx.fillStyle = HEART_COLOR;
+            ctx.fillRect(point.x, point.y, point.size, point.size);
+          }
+        }
+      }
+    }
+
+    // 主程序
+    const heart = new Heart(20);
+    let currentFrame = 0;
+
+    function draw() {
+      heart.render(currentFrame);
+      currentFrame++;
+      setTimeout(() => {
+        requestAnimationFrame(draw);
+      }, 160); // 约6fps，模拟原代码的160ms延迟
+    }
+
+    draw();
+  </script>
+</body>
+
+</html>
